@@ -26,6 +26,8 @@ referensi yang ukurannya diketahui.
   dengan panah dan label cm (mirip contoh referensi).
 - **Tabel hasil interaktif** — klik objek di gambar atau baris tabel untuk
   melihat detail; ekspor CSV dan salin ke clipboard.
+- **Tema terang & gelap** — tombol di kanan atas; default mengikuti tema
+  sistem operasi, pilihan tersimpan di browser.
 - **Simpan gambar beranotasi** (PNG) dan pengaturan yang tersimpan otomatis.
 
 ## Persyaratan
@@ -158,7 +160,19 @@ dibuka. Tombol **Hapus kalibrasi** mengembalikan pengukuran ke piksel.
 - **Simpan**: unduh frame beranotasi sebagai PNG.
 - **Ekspor CSV / Salin**: untuk laporan atau spreadsheet.
 
-### 4. Penyetelan deteksi
+### 4. Tema terang / gelap
+
+Tombol bulat di kanan atas (ikon matahari/bulan) mengganti tampilan terang ↔
+gelap. Tanpa pilihan tersimpan, aplikasi mengikuti preferensi sistem operasi
+(`prefers-color-scheme`). Pilihan disimpan di `localStorage` dengan kunci
+`vm-theme`, jadi tetap dipakai saat halaman dibuka lagi.
+
+Overlay pengukuran (kontur, garis dimensi, label) sengaja tidak berubah warna
+agar tetap terbaca di atas gambar/video apa pun.
+
+![Mode terang](docs/screenshot-light.png)
+
+### 5. Penyetelan deteksi
 
 | Kontrol | Fungsi |
 | --- | --- |

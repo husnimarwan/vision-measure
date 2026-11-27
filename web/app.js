@@ -35,6 +35,7 @@ const el = {
   btnStart: $("#btnStart"),
   btnStartIcon: $("#btnStartIcon"),
   btnStartLabel: $("#btnStartLabel"),
+  btnTheme: $("#btnTheme"),
   btnCapture: $("#btnCapture"),
   sourceSwitch: $("#sourceSwitch"),
   sourceTag: $("#sourceTag"),
@@ -113,6 +114,7 @@ const state = {
   pickedPoints: [],
   reference: null,
   showDims: true,
+  theme: "dark",
   fps: { count: 0, value: 0, last: performance.now() },
   lastSend: 0,
   sending: false,
@@ -164,6 +166,66 @@ function setStatus(text, tone = "idle") {
 function setHint(text, active = false) {
   el.hintBar.textContent = text;
   el.hintBar.classList.toggle("active", Boolean(active));
+}
+
+/* -------------------------------------------------------------------------
+ * Tema terang / gelap
+ * ---------------------------------------------------------------------- */
+
+const THEME_KEY = "vm-theme";
+
+function storedTheme() {
+  try {
+    const value = localStorage.getItem(THEME_KEY);
+    return value === "light" || value === "dark" ? value : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function systemTheme() {
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches
+    ? "light"
+    : "dark";
+}
+
+function applyTheme(theme, persist = false) {
+  const next = theme === "light" ? "light" : "dark";
+  state.theme = next;
+  document.documentElement.dataset.theme = next;
+
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", next === "light" ? "#eef2f9" : "#070b16");
+
+  if (el.btnTheme) {
+    const toLight = next !== "light";
+    const label = toLight ? "Ganti ke mode terang" : "Ganti ke mode gelap";
+    el.btnTheme.title = label;
+    el.btnTheme.setAttribute("aria-label", label);
+    el.btnTheme.setAttribute("aria-pressed", next === "light" ? "true" : "false");
+  }
+
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch (error) {
+      /* localStorage bisa diblokir; abaikan */
+    }
+  }
+}
+
+function toggleTheme() {
+  applyTheme(state.theme === "light" ? "dark" : "light", true);
+}
+
+function watchSystemTheme() {
+  if (!window.matchMedia) return;
+  const query = window.matchMedia("(prefers-color-scheme: light)");
+  const handler = (event) => {
+    if (!storedTheme()) applyTheme(event.matches ? "light" : "dark");
+  };
+  if (typeof query.addEventListener === "function") query.addEventListener("change", handler);
+  else if (typeof query.addListener === "function") query.addListener(handler);
 }
 
 async function readError(response) {
@@ -1618,6 +1680,7 @@ function bindEvents() {
   el.btnCsv.addEventListener("click", exportCsv);
   el.btnCopy.addEventListener("click", copyResults);
   el.btnDemo.addEventListener("click", loadDemo);
+  if (el.btnTheme) el.btnTheme.addEventListener("click", toggleTheme);
 
   el.sourceSwitch.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-source]");
@@ -1800,6 +1863,8 @@ async function loadInitialState() {
 
 async function init() {
   bindEvents();
+  applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+  watchSystemTheme();
   renderResults(true);
   renderDetail();
   renderCalibration();
