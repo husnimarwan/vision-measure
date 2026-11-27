@@ -115,7 +115,26 @@ saat habis, jadi pengukuran bisa diamati terus-menerus.
 - Format mengikuti dukungan browser: **MP4 (H.264)** dan **WebM** paling
   aman. AVI/MKV umumnya tidak bisa diputar — konversi dulu ke MP4/WebM.
 
-![Mode video dengan pemutaran berulang](docs/screenshot-video.png)
+#### Geser waktu (seek)
+
+Bilah progres di bawah video bisa dipakai untuk melompat ke bagian mana pun:
+
+| Aksi | Hasil |
+| --- | --- |
+| Klik pada bilah | Langsung melompat ke titik itu |
+| Tahan & geser | Pratinjau frame mengikuti kursor, lalu diputar dari situ |
+| `Spasi` | Putar / jeda |
+| `←` / `→` | Mundur / maju 1 detik |
+| `Shift` + `←` / `→` | Mundur / maju 5 detik |
+| `Home` / `End` | Lompat ke awal / akhir video |
+
+- Saat dijeda, menggeser bilah langsung **menganalisis ulang** frame di posisi
+  baru, jadi angka cm ikut berubah tanpa harus menekan Putar.
+- Saat video diputar dan bilah digeser, pemutaran dilanjutkan otomatis dari
+  posisi baru.
+- Arahkan kursor ke bilah untuk melihat pratinjau waktu tujuan.
+
+![Mode video dengan bilah geser waktu](docs/screenshot-video.png)
 
 ### 2. Kalibrasi
 

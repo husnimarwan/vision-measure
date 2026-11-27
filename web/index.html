@@ -266,8 +266,40 @@
               <span class="chip hidden" id="chipVideo">0:00 / 0:00</span>
             </div>
 
-            <div class="video-progress hidden" id="videoProgress">
-              <div id="videoProgressBar"></div>
+            <div class="video-controls hidden" id="videoControls">
+              <button
+                class="video-btn"
+                id="btnVideoPlay"
+                type="button"
+                title="Putar"
+                aria-label="Putar video"
+              >
+                <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M8 5.5v13l11-6.5z" />
+                </svg>
+                <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M7 5h3.2v14H7zM13.8 5H17v14h-3.2z" />
+                </svg>
+              </button>
+
+              <span class="video-time" id="videoTime">0:00 / 0:00</span>
+
+              <div
+                class="video-seek"
+                id="videoSeek"
+                role="slider"
+                tabindex="0"
+                aria-label="Posisi pemutaran video"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+              >
+                <div class="video-seek-track">
+                  <div class="video-seek-fill" id="videoSeekFill"></div>
+                </div>
+                <div class="video-seek-thumb" id="videoSeekThumb"></div>
+                <span class="video-seek-tip" id="videoSeekTip">0:00</span>
+              </div>
             </div>
 
             <div class="hint-bar" id="hintBar">Klik objek pada gambar untuk melihat detail.</div>

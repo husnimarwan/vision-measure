@@ -79,8 +79,13 @@ const el = {
   chipRes: $("#chipRes"),
   chipCal: $("#chipCal"),
   chipVideo: $("#chipVideo"),
-  videoProgress: $("#videoProgress"),
-  videoProgressBar: $("#videoProgressBar"),
+  videoControls: $("#videoControls"),
+  videoSeek: $("#videoSeek"),
+  videoSeekFill: $("#videoSeekFill"),
+  videoSeekThumb: $("#videoSeekThumb"),
+  videoSeekTip: $("#videoSeekTip"),
+  videoTime: $("#videoTime"),
+  btnVideoPlay: $("#btnVideoPlay"),
   hintBar: $("#hintBar"),
   resultsBody: $("#resultsBody"),
   countTag: $("#countTag"),
@@ -102,6 +107,8 @@ const state = {
   videoUrl: null,
   videoName: null,
   videoTick: 0,
+  seeking: false,
+  seekResume: false,
   frameImage: null,
   sourceBlob: null,
   detections: [],
@@ -645,6 +652,8 @@ function clearVideo() {
   state.videoName = null;
   state.uploadKind = null;
   state.videoTick = 0;
+  state.seeking = false;
+  state.seekResume = false;
   if (video.src) {
     try {
       video.pause();
@@ -655,7 +664,12 @@ function clearVideo() {
     video.load();
   }
   el.chipVideo.classList.add("hidden");
-  el.videoProgress.classList.add("hidden");
+  el.videoControls.classList.add("hidden");
+  el.videoControls.classList.remove("playing");
+  el.stageFrame.classList.remove("video-mode");
+  el.videoSeekFill.style.width = "0%";
+  el.videoSeekThumb.style.left = "0%";
+  el.videoTime.textContent = "0:00 / 0:00";
 }
 
 async function setSource(source) {
@@ -926,7 +940,7 @@ function loop(now) {
     drawOverlay();
     drawPickMarkers();
   }
-  updateVideoProgress();
+  updateVideoUi();
   maybeSendFrame(now);
   updateFps(now);
 }
@@ -1328,8 +1342,9 @@ function applySettingsToUI(settings) {
  * Analisis gambar
  * ---------------------------------------------------------------------- */
 
-async function analyzeImageBlob(blob) {
-  setStatus("Menganalisis…", "busy");
+async function analyzeImageBlob(blob, options = {}) {
+  const silent = Boolean(options.silent);
+  if (!silent) setStatus("Menganalisis…", "busy");
   try {
     const form = new FormData();
     form.append("file", blob, "frame.jpg");
@@ -1338,9 +1353,13 @@ async function analyzeImageBlob(blob) {
     const result = await response.json();
     state.fps.count = 1;
     applyResult(result);
-    setStatus("Gambar dianalisis", "idle");
-    if (!result.detections.length) {
-      setHint("Tidak ada objek terdeteksi. Coba naikkan sensitivitas atau turunkan area minimum.");
+    if (!silent) {
+      setStatus("Gambar dianalisis", "idle");
+      if (!result.detections.length) {
+        setHint(
+          "Tidak ada objek terdeteksi. Coba naikkan sensitivitas atau turunkan area minimum."
+        );
+      }
     }
   } catch (error) {
     setStatus("Gagal", "error");
@@ -1376,6 +1395,57 @@ function waitForMetadata(element, timeout = 10000) {
     }
     element.addEventListener("loadedmetadata", onLoaded);
     element.addEventListener("error", onError);
+  });
+}
+
+/**
+ * Sebagian berkas WebM (mis. hasil MediaRecorder) tidak menyimpan durasi di
+ * header, sehingga `video.duration` bernilai Infinity dan seek bar tidak bisa
+ * dipakai. Melompatkan currentTime ke nilai sangat besar memaksa browser
+ * menghitung durasi; setelah itu posisi dikembalikan ke awal.
+ */
+function resolveVideoDuration(element, timeout = 4000) {
+  if (Number.isFinite(element.duration) && element.duration > 0) {
+    return Promise.resolve(element.duration);
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      element.removeEventListener("timeupdate", check);
+      element.removeEventListener("durationchange", check);
+      element.removeEventListener("seeked", check);
+      resolve(value);
+    };
+    const check = () => {
+      if (Number.isFinite(element.duration) && element.duration > 0) {
+        try {
+          element.currentTime = 0;
+        } catch (error) {
+          /* abaikan */
+        }
+        finish(element.duration);
+      }
+    };
+    const timer = setTimeout(() => {
+      try {
+        element.currentTime = 0;
+      } catch (error) {
+        /* abaikan */
+      }
+      finish(element.duration);
+    }, timeout);
+
+    element.addEventListener("timeupdate", check);
+    element.addEventListener("durationchange", check);
+    element.addEventListener("seeked", check);
+    try {
+      element.currentTime = 1e101;
+    } catch (error) {
+      finish(element.duration);
+    }
   });
 }
 
@@ -1419,6 +1489,8 @@ async function loadVideo(file) {
     return;
   }
 
+  await resolveVideoDuration(video);
+
   try {
     await video.play();
   } catch (error) {
@@ -1434,10 +1506,12 @@ async function loadVideo(file) {
   }
   updateSourceUI();
   el.chipVideo.classList.remove("hidden");
-  el.videoProgress.classList.remove("hidden");
-  updateVideoProgress(true);
+  el.videoControls.classList.remove("hidden");
+  el.stageFrame.classList.add("video-mode");
+  syncVideoButtons();
+  updateVideoUi(true);
   setHint(
-    `Video "${file.name}" diputar berulang. Kalibrasi dan deteksi berjalan real-time.`,
+    `Video "${file.name}" diputar berulang. Geser bilah waktu untuk mencari posisi.`,
     true
   );
 }
@@ -1460,8 +1534,10 @@ async function toggleVideo() {
     closeSocket();
     state.running = false;
     setStatus("Video dijeda", "idle");
-    setHint("Video dijeda. Tekan Putar untuk melanjutkan.", true);
+    setHint("Video dijeda. Geser bilah waktu untuk pindah posisi, atau tekan Putar.", true);
   }
+  syncVideoButtons();
+  updateVideoUi(true);
   updateSourceUI();
 }
 
@@ -1472,27 +1548,134 @@ function formatTime(seconds) {
   return `${minutes}:${String(total % 60).padStart(2, "0")}`;
 }
 
-function updateVideoProgress(force = false) {
-  if (state.uploadKind !== "video" || !video.duration || !Number.isFinite(video.duration)) {
-    return;
+function syncVideoButtons() {
+  const playing = state.uploadKind === "video" && !video.paused;
+  el.videoControls.classList.toggle("playing", playing);
+  if (el.btnVideoPlay) {
+    const label = playing ? "Jeda video" : "Putar video";
+    el.btnVideoPlay.title = playing ? "Jeda" : "Putar";
+    el.btnVideoPlay.setAttribute("aria-label", label);
   }
-  const now = performance.now();
-  if (!force && now - state.videoTick < 180) return;
-  state.videoTick = now;
+}
 
-  // Tempelkan bilah progres tepat di bawah gambar (bukan di bawah panggung).
+function positionVideoControls() {
   const frameRect = el.stageFrame.getBoundingClientRect();
   const canvasRect = canvas.getBoundingClientRect();
-  if (canvasRect.width > 0) {
-    el.videoProgress.style.left = `${canvasRect.left - frameRect.left}px`;
-    el.videoProgress.style.top = `${canvasRect.bottom - frameRect.top - 4}px`;
-    el.videoProgress.style.width = `${canvasRect.width}px`;
-    el.videoProgress.style.right = "auto";
+  if (!canvasRect.width) return;
+  el.videoControls.style.left = `${canvasRect.left - frameRect.left}px`;
+  el.videoControls.style.width = `${canvasRect.width}px`;
+  el.videoControls.style.bottom = `${Math.max(0, frameRect.bottom - canvasRect.bottom)}px`;
+}
+
+function updateVideoUi(force = false) {
+  if (state.uploadKind !== "video") return;
+  const now = performance.now();
+  if (!force && now - state.videoTick < 100) return;
+  state.videoTick = now;
+
+  positionVideoControls();
+
+  const duration = video.duration;
+  const known = Number.isFinite(duration) && duration > 0;
+  const ratio = known ? Math.min(1, Math.max(0, video.currentTime / duration)) : 0;
+  const percent = `${(ratio * 100).toFixed(2)}%`;
+  const timeText = `${formatTime(video.currentTime)} / ${known ? formatTime(duration) : "--:--"}`;
+
+  el.videoSeekFill.style.width = percent;
+  el.videoSeekThumb.style.left = percent;
+  el.videoTime.textContent = timeText;
+  el.chipVideo.textContent = timeText;
+  el.videoSeek.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+  el.videoSeek.setAttribute("aria-disabled", known ? "false" : "true");
+  el.videoSeek.setAttribute(
+    "aria-valuetext",
+    known ? `${formatTime(video.currentTime)} dari ${formatTime(duration)}` : "Durasi belum diketahui"
+  );
+  el.videoSeek.classList.toggle("disabled", !known);
+}
+
+function seekRatioFromEvent(event) {
+  const rect = el.videoSeek.getBoundingClientRect();
+  if (!rect.width) return 0;
+  const x = Math.min(Math.max(event.clientX - rect.left, 0), rect.width);
+  return x / rect.width;
+}
+
+function applySeek(ratio) {
+  if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+  const target = Math.min(
+    Math.max(ratio * video.duration, 0),
+    Math.max(video.duration - 0.05, 0)
+  );
+  video.currentTime = target;
+  updateVideoUi(true);
+}
+
+function ensureStreamSocket() {
+  if (state.wsKind === "client" && state.ws && state.ws.readyState === WebSocket.OPEN) return;
+  connectStreamSocket();
+}
+
+function finishSeek(pointerId) {
+  if (!state.seeking) return;
+  state.seeking = false;
+  el.videoSeek.classList.remove("seeking");
+  if (el.videoSeek.hasPointerCapture && el.videoSeek.hasPointerCapture(pointerId)) {
+    el.videoSeek.releasePointerCapture(pointerId);
   }
 
-  const ratio = Math.min(1, Math.max(0, video.currentTime / video.duration));
-  el.videoProgressBar.style.width = `${(ratio * 100).toFixed(2)}%`;
-  el.chipVideo.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
+  const resume = state.seekResume;
+  state.seekResume = false;
+
+  if (resume) {
+    video.play().catch(() => {});
+    state.running = true;
+    ensureStreamSocket();
+    setStatus("Video diputar", "live");
+  } else {
+    state.running = false;
+    closeSocket();
+    setStatus("Video dijeda", "idle");
+    scheduleSeekRefresh();
+  }
+  syncVideoButtons();
+  updateSourceUI();
+}
+
+function seekBy(seconds) {
+  if (state.uploadKind !== "video" || !Number.isFinite(video.duration)) return;
+  const target = Math.min(
+    Math.max(video.currentTime + seconds, 0),
+    Math.max(video.duration - 0.05, 0)
+  );
+  video.currentTime = target;
+  updateVideoUi(true);
+  if (video.paused) scheduleSeekRefresh();
+}
+
+function waitForSeek(element) {
+  return new Promise((resolve) => {
+    if (!element.seeking) {
+      resolve();
+      return;
+    }
+    const done = () => {
+      element.removeEventListener("seeked", done);
+      resolve();
+    };
+    element.addEventListener("seeked", done);
+  });
+}
+
+const scheduleSeekRefresh = debounce(async () => {
+  if (state.running || state.uploadKind !== "video") return;
+  await waitForSeek(video);
+  await refreshFromCurrentFrame();
+}, 320);
+
+async function refreshFromCurrentFrame() {
+  const blob = await currentFrameBlob();
+  if (blob) await analyzeImageBlob(blob, { silent: true });
 }
 
 async function loadFile(file) {
@@ -1811,10 +1994,98 @@ function bindEvents() {
     if (row) selectDetection(Number(row.dataset.id));
   });
 
+  if (el.btnVideoPlay) {
+    el.btnVideoPlay.addEventListener("click", () => toggleVideo());
+  }
+
+  el.videoSeek.addEventListener("pointerdown", (event) => {
+    if (state.uploadKind !== "video" || !Number.isFinite(video.duration)) return;
+    event.preventDefault();
+    state.seeking = true;
+    state.seekResume = !video.paused;
+    if (!video.paused) video.pause();
+    el.videoSeek.classList.add("seeking");
+    try {
+      el.videoSeek.setPointerCapture(event.pointerId);
+    } catch (error) {
+      /* abaikan */
+    }
+    applySeek(seekRatioFromEvent(event));
+    syncVideoButtons();
+  });
+
+  el.videoSeek.addEventListener("pointermove", (event) => {
+    if (state.uploadKind !== "video" || !Number.isFinite(video.duration)) return;
+    const ratio = seekRatioFromEvent(event);
+    if (state.seeking) {
+      applySeek(ratio);
+      return;
+    }
+    el.videoSeekTip.textContent = formatTime(ratio * video.duration);
+    el.videoSeekTip.style.left = `${(ratio * 100).toFixed(2)}%`;
+    el.videoSeek.classList.add("hovering");
+  });
+
+  el.videoSeek.addEventListener("pointerup", (event) => finishSeek(event.pointerId));
+  el.videoSeek.addEventListener("pointercancel", (event) => finishSeek(event.pointerId));
+  el.videoSeek.addEventListener("pointerleave", () => {
+    if (!state.seeking) el.videoSeek.classList.remove("hovering");
+  });
+
+  el.videoSeek.addEventListener("keydown", (event) => {
+    if (state.uploadKind !== "video" || !Number.isFinite(video.duration)) return;
+    const step = event.shiftKey ? 5 : 1;
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+      seekBy(step);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+      seekBy(-step);
+    } else if (event.key === "Home") {
+      applySeek(0);
+      if (video.paused) scheduleSeekRefresh();
+    } else if (event.key === "End") {
+      applySeek(0.999);
+      if (video.paused) scheduleSeekRefresh();
+    } else if (event.key === " " || event.key === "Enter") {
+      toggleVideo();
+    } else {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  });
+
+  video.addEventListener("play", syncVideoButtons);
+  video.addEventListener("pause", syncVideoButtons);
+
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && state.picking) {
       cancelPicking();
       setHint("Dibatalkan.");
+      return;
+    }
+    if (state.uploadKind !== "video") return;
+
+    const target = event.target;
+    const tag = target && target.tagName ? target.tagName : "";
+    if (
+      tag === "INPUT" ||
+      tag === "SELECT" ||
+      tag === "TEXTAREA" ||
+      tag === "BUTTON" ||
+      (target && target.isContentEditable)
+    ) {
+      return;
+    }
+
+    if (event.code === "Space" || event.key === " ") {
+      event.preventDefault();
+      toggleVideo();
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      seekBy(event.shiftKey ? 5 : 1);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      seekBy(event.shiftKey ? -5 : -1);
     }
   });
 
