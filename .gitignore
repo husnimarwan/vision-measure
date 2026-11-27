@@ -1,0 +1,29 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Test / cache
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Data lokal (kalibrasi & pengaturan milik pengguna)
+data/
+
+# Status & log server lokal
+logs/
+.server.pid
+.server.url
+
+# Media uji pribadi (tidak ikut dipublikasikan)
+testRefMedia/
+refImage.jpeg
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

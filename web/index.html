@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vision Measure — Pengukur Dimensi Objek</title>
+    <meta
+      name="description"
+      content="Pengukuran dimensi objek real-time dengan OpenCV: deteksi bebas rotasi, kalibrasi referensi, dan kalibrasi perspektif 4 titik."
+    />
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 8V4h4M21 8V4h-4M3 16v4h4M21 16v4h-4" />
+              <rect x="8" y="8" width="8" height="8" rx="1.2" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>Vision Measure</h1>
+            <p>Pengukuran dimensi objek real-time · OpenCV</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="status-pill" id="statusPill" data-tone="idle">
+            <span class="dot"></span>
+            <span id="statusText">Siaga</span>
+          </div>
+          <div class="metric-pill" title="Frame yang diproses per detik">
+            <span id="fpsValue">0</span><small>FPS</small>
+          </div>
+          <button class="btn btn-primary" id="btnStart" type="button">
+            <span class="btn-icon" id="btnStartIcon" aria-hidden="true">▶</span><span id="btnStartLabel">Mulai Kamera</span>
+          </button>
+          <button class="btn" id="btnCapture" type="button" title="Simpan frame beranotasi (PNG)">
+            Simpan
+          </button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <!-- ============ Panel kiri ============ -->
+        <aside class="panel panel-left">
+          <section class="card">
+            <div class="card-head">
+              <h2>Sumber Gambar</h2>
+              <span class="tag" id="sourceTag">Webcam</span>
+            </div>
+
+            <div class="segmented" id="sourceSwitch" role="tablist">
+              <button type="button" data-source="webcam" class="active">Webcam</button>
+              <button type="button" data-source="upload">Unggah</button>
+              <button type="button" data-source="server">Kamera Server</button>
+            </div>
+
+            <div class="field" id="webcamField">
+              <label for="cameraSelect">Perangkat kamera</label>
+              <select id="cameraSelect">
+                <option value="">Kamera default</option>
+              </select>
+            </div>
+
+            <div class="field hidden" id="uploadField">
+              <label for="fileInput">Berkas gambar atau video</label>
+              <input type="file" id="fileInput" accept="image/*,video/*" />
+              <p class="field-note">Video diputar berulang (MP4/H.264 atau WebM).</p>
+            </div>
+
+            <div class="field hidden" id="serverField">
+              <label for="serverIndex">Indeks kamera server</label>
+              <div class="row">
+                <input type="number" id="serverIndex" min="0" max="8" step="1" value="0" />
+                <button class="btn btn-sm" id="btnServerConnect" type="button">Hubungkan</button>
+              </div>
+            </div>
+
+            <button class="btn btn-ghost btn-block" id="btnDemo" type="button">
+              Muat gambar contoh (tanpa kamera)
+            </button>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>Deteksi</h2>
+              <span class="tag" id="detectTag">Otomatis</span>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Mode ambang</span>
+              <div class="segmented small" id="thresholdSwitch">
+                <button type="button" data-thr="auto" class="active">Otomatis</button>
+                <button type="button" data-thr="manual">Manual</button>
+              </div>
+            </div>
+
+            <div class="field hidden" id="thrField">
+              <div class="field-label"><span>Sensitivitas</span><span class="value" id="thrValue">0.35</span></div>
+              <input type="range" id="thrRange" min="0.03" max="0.9" step="0.01" value="0.35" />
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>Area minimum</span><span class="value" id="minAreaValue">0.15%</span></div>
+              <input type="range" id="minAreaRange" min="0.02" max="3" step="0.01" value="0.15" />
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>Penghalusan (blur)</span><span class="value" id="blurValue">5</span></div>
+              <input type="range" id="blurRange" min="1" max="15" step="2" value="5" />
+            </div>
+
+            <label class="check">
+              <input type="checkbox" id="rejectBorder" checked />
+              <span>Abaikan objek yang terpotong tepi</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="showDims" checked />
+              <span>Tampilkan garis dimensi</span>
+            </label>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>Kalibrasi</h2>
+              <span class="badge" id="calBadge" data-active="false">Belum</span>
+            </div>
+            <p class="cal-status" id="calStatus">
+              Objek diukur dalam piksel. Kalibrasi agar hasil keluar dalam cm.
+            </p>
+
+            <div class="tabs" id="calTabs">
+              <button type="button" data-tab="reference" class="active">Referensi</button>
+              <button type="button" data-tab="points">4 Titik</button>
+              <button type="button" data-tab="manual">Manual</button>
+            </div>
+
+            <div class="tab-body" data-panel="reference">
+              <p class="hint-text">
+                Klik objek yang ukuran aslinya diketahui (mis. kartu 19 × 8 cm), lalu masukkan ukurannya.
+              </p>
+              <button class="btn btn-block" id="btnPickRef" type="button">Pilih objek referensi</button>
+              <div class="picked hidden" id="refPicked">
+                <div class="picked-info">Terdeteksi <strong id="refPx">—</strong> px</div>
+                <div class="row">
+                  <div class="field">
+                    <label for="refCmLong">Panjang (cm)</label>
+                    <input type="number" id="refCmLong" min="0.1" step="0.1" placeholder="19" />
+                  </div>
+                  <div class="field">
+                    <label for="refCmShort">Lebar (cm)</label>
+                    <input type="number" id="refCmShort" min="0.1" step="0.1" placeholder="8" />
+                  </div>
+                </div>
+                <button class="btn btn-primary btn-block" id="btnApplyRef" type="button">Terapkan kalibrasi</button>
+              </div>
+            </div>
+
+            <div class="tab-body hidden" data-panel="points">
+              <p class="hint-text">
+                Tandai 4 sudut objek referensi berurutan: kiri-atas → kanan-atas → kanan-bawah → kiri-bawah.
+                Mode ini mengoreksi kemiringan/perspektif kamera.
+              </p>
+              <button class="btn btn-block" id="btnPickPoints" type="button">Tandai 4 titik</button>
+              <div class="picked hidden" id="pointsPicked">
+                <div class="row">
+                  <div class="field">
+                    <label for="ptCmW">Lebar (cm)</label>
+                    <input type="number" id="ptCmW" min="0.1" step="0.1" value="21" />
+                  </div>
+                  <div class="field">
+                    <label for="ptCmH">Tinggi (cm)</label>
+                    <input type="number" id="ptCmH" min="0.1" step="0.1" value="29.7" />
+                  </div>
+                </div>
+                <button class="btn btn-primary btn-block" id="btnApplyPoints" type="button">Terapkan kalibrasi</button>
+              </div>
+            </div>
+
+            <div class="tab-body hidden" data-panel="manual">
+              <div class="field">
+                <label for="manualPpc">Piksel per cm</label>
+                <input type="number" id="manualPpc" min="0.1" step="0.01" placeholder="mis. 21.4" />
+              </div>
+              <button class="btn btn-block" id="btnApplyManual" type="button">Terapkan</button>
+            </div>
+
+            <button class="btn btn-danger-ghost btn-block" id="btnResetCal" type="button">Hapus kalibrasi</button>
+          </section>
+        </aside>
+
+        <!-- ============ Panggung ============ -->
+        <section class="stage">
+          <div class="stage-frame" id="stageFrame">
+            <canvas id="canvas" width="1280" height="720"></canvas>
+
+            <div class="stage-empty" id="stageEmpty">
+              <div class="empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                  <path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" />
+                  <circle cx="12" cy="13" r="3.4" />
+                </svg>
+              </div>
+              <h3>Belum ada gambar</h3>
+              <p>Mulai kamera, unggah gambar, atau muat contoh untuk mencoba.</p>
+            </div>
+
+            <div class="stage-badges">
+              <span class="chip" id="chipRes">—</span>
+              <span class="chip" id="chipCal">Belum terkalibrasi</span>
+              <span class="chip hidden" id="chipVideo">0:00 / 0:00</span>
+            </div>
+
+            <div class="video-progress hidden" id="videoProgress">
+              <div id="videoProgressBar"></div>
+            </div>
+
+            <div class="hint-bar" id="hintBar">Klik objek pada gambar untuk melihat detail.</div>
+          </div>
+        </section>
+
+        <!-- ============ Panel kanan ============ -->
+        <aside class="panel panel-right">
+          <section class="card card-results">
+            <div class="card-head">
+              <h2>Hasil Ukur</h2>
+              <span class="tag" id="countTag">0 objek</span>
+            </div>
+
+            <div class="table-wrap">
+              <table class="results-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Dimensi</th>
+                    <th>Luas</th>
+                    <th>Sudut</th>
+                  </tr>
+                </thead>
+                <tbody id="resultsBody">
+                  <tr class="empty-row">
+                    <td colspan="4">Belum ada objek terdeteksi</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="table-foot">
+              <button class="btn btn-sm" id="btnCsv" type="button">Ekspor CSV</button>
+              <button class="btn btn-sm" id="btnCopy" type="button">Salin</button>
+            </div>
+          </section>
+
+          <section class="card card-detail">
+            <div class="card-head">
+              <h2>Detail Objek</h2>
+              <span class="tag" id="detailId">—</span>
+            </div>
+            <div class="detail-grid" id="detailGrid">
+              <p class="muted">Pilih objek pada gambar atau tabel.</p>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <video id="video" class="video-hidden" playsinline muted autoplay></video>
+    <canvas id="sendCanvas" class="hidden"></canvas>
+    <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+    <script src="/assets/app.js"></script>
+  </body>
+</html>

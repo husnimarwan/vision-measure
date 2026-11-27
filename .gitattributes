@@ -1,0 +1,16 @@
+* text=auto eol=lf
+
+# Skrip Windows harus tetap CRLF agar bisa dijalankan setelah di-clone
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Berkas biner
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.mp4 binary
+*.webm binary
+*.ico binary
