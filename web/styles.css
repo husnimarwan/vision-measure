@@ -1130,19 +1130,25 @@ input[type="range"]::-moz-range-thumb {
 
 /* ---------------- Kontrol pemutar video ---------------- */
 
+.stage-frame.video-mode {
+  padding-bottom: 78px;
+}
+
 .video-controls {
   position: absolute;
   z-index: 5;
   left: 0;
-  bottom: 0;
+  top: 0;
   width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 18px 12px 8px;
-  border-radius: 0 0 14px 14px;
-  background: linear-gradient(180deg, transparent, rgba(4, 8, 16, 0.72) 62%);
-  color: #fff;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: var(--panel-solid);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  color: var(--text);
   box-sizing: border-box;
 }
 
@@ -1154,16 +1160,16 @@ input[type="range"]::-moz-range-thumb {
   height: 30px;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-1);
+  color: var(--text);
   cursor: pointer;
-  backdrop-filter: blur(4px);
-  transition: background 0.15s ease, transform 0.12s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
 .video-btn:hover {
-  background: rgba(255, 255, 255, 0.26);
+  background: var(--hover-bg);
+  border-color: var(--hover-border);
 }
 
 .video-btn:active {
@@ -1171,7 +1177,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .video-btn:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--focus-border);
   outline-offset: 2px;
 }
 
@@ -1197,7 +1203,7 @@ input[type="range"]::-moz-range-thumb {
   font-family: var(--mono);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.86);
+  color: var(--text-soft);
   white-space: nowrap;
 }
 
@@ -1215,7 +1221,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .video-seek:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--focus-border);
   outline-offset: 3px;
 }
 
@@ -1224,7 +1230,7 @@ input[type="range"]::-moz-range-thumb {
   width: 100%;
   height: 4px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--border-strong);
   overflow: hidden;
 }
 
@@ -1243,10 +1249,10 @@ input[type="range"]::-moz-range-thumb {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #fff;
-  border: 2px solid var(--accent-strong);
+  background: var(--accent);
+  border: 2px solid var(--panel-solid);
   transform: translate(-50%, -50%);
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 6px rgba(2, 8, 23, 0.45);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s ease;
@@ -1265,9 +1271,9 @@ input[type="range"]::-moz-range-thumb {
   transform: translateX(-50%);
   padding: 2px 6px;
   border-radius: 5px;
-  background: rgba(4, 8, 16, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #fff;
+  background: var(--panel-solid);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
   font-family: var(--mono);
   font-size: 10.5px;
   white-space: nowrap;
@@ -1290,7 +1296,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .stage-frame.video-mode .hint-bar {
-  bottom: 58px;
+  display: none;
 }
 
 /* ---------------- Hasil ---------------- */

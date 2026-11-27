@@ -111,7 +111,8 @@ saat habis, jadi pengukuran bisa diamati terus-menerus.
   saat dijeda.
 - Frame video dikirim ke server ±10 kali per detik, sama seperti webcam,
   sehingga kalibrasi dan deteksi bekerja real-time.
-- Bilah progres dan durasi (`0:12 / 0:30`) tampil di atas kanvas.
+- Tombol putar/jeda, durasi (`0:12 / 0:30`), dan bilah progres tampil di
+  **bawah video**, di luar gambar, jadi tidak menutupi objek yang diukur.
 - Saat video dijeda, frame terakhir tetap dianalisis; objeknya masih bisa
   diklik dan dikalibrasi.
 - Format mengikuti dukungan browser: **MP4 (H.264)** dan **WebM** paling

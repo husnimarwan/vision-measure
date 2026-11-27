@@ -1601,11 +1601,12 @@ function positionVideoControls() {
   const frameRect = el.stageFrame.getBoundingClientRect();
   const canvasRect = canvas.getBoundingClientRect();
   if (!canvasRect.width) return;
-  const barHeight = el.videoControls.offsetHeight || 56;
-  const bottom = frameRect.bottom - canvasRect.bottom;
+  const barHeight = el.videoControls.offsetHeight || 48;
+  const top = canvasRect.bottom - frameRect.top + 10;
   el.videoControls.style.left = `${canvasRect.left - frameRect.left}px`;
   el.videoControls.style.width = `${canvasRect.width}px`;
-  el.videoControls.style.bottom = `${Math.max(0, Math.min(bottom, frameRect.height - barHeight))}px`;
+  el.videoControls.style.top = `${Math.min(top, frameRect.height - barHeight - 6)}px`;
+  el.videoControls.style.bottom = "auto";
 }
 
 function watchVideoLayout() {
