@@ -118,8 +118,29 @@
             </div>
 
             <div class="field hidden" id="uploadField">
-              <label for="fileInput">Berkas gambar atau video</label>
-              <input type="file" id="fileInput" accept="image/*,video/*" />
+              <span class="field-label" id="uploadLabel">Berkas gambar atau video</span>
+              <div class="file-picker" id="filePicker">
+                <input
+                  type="file"
+                  id="fileInput"
+                  class="file-input"
+                  accept="image/*,video/*"
+                  aria-labelledby="uploadLabel"
+                />
+                <label class="file-picker-btn" for="fileInput">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 16V4" />
+                    <path d="m7 9 5-5 5 5" />
+                    <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                  </svg>
+                  <span id="fileBtnLabel">Pilih berkas</span>
+                </label>
+                <span class="file-picker-name" id="fileName" title="Belum ada berkas"
+                  aria-live="polite">Belum ada berkas</span>
+                <button class="file-picker-clear hidden" id="btnFileClear" type="button"
+                  aria-label="Hapus berkas terpilih" title="Hapus berkas">✕</button>
+              </div>
               <p class="field-note">Video diputar berulang (MP4/H.264 atau WebM).</p>
             </div>
 

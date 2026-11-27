@@ -92,9 +92,11 @@ Parameter URL yang berguna:
 
 - **Webcam** — tekan **Mulai Kamera**, izinkan akses kamera, pilih perangkat
   bila ada lebih dari satu.
-- **Unggah** — tekan **Pilih Gambar** (atau tombol yang sama di panel kiri),
+- **Unggah** — tekan **Pilih berkas** (atau tombol yang sama di panel kiri),
   lalu pilih berkas **gambar** (JPG/PNG/WebP/BMP) atau **video**
-  (MP4/H.264 atau WebM).
+  (MP4/H.264 atau WebM). Nama berkas yang dipilih tetap terlihat di panel,
+  tombolnya berubah menjadi **Ganti berkas**, dan tombol **✕** menghapus
+  pilihan lalu mengosongkan panggung.
 - **Kamera Server** — isi indeks kamera (0, 1, …) lalu **Hubungkan**. Kamera
   dibuka oleh proses Python di komputer yang menjalankan server.
 - **Muat gambar contoh** — adegan sintetis berisi kartu 19 × 8 cm, objek

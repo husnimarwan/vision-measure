@@ -44,6 +44,10 @@ const el = {
   uploadField: $("#uploadField"),
   serverField: $("#serverField"),
   fileInput: $("#fileInput"),
+  filePicker: $("#filePicker"),
+  fileName: $("#fileName"),
+  fileBtnLabel: $("#fileBtnLabel"),
+  btnFileClear: $("#btnFileClear"),
   serverIndex: $("#serverIndex"),
   btnServerConnect: $("#btnServerConnect"),
   btnDemo: $("#btnDemo"),
@@ -107,6 +111,7 @@ const state = {
   videoUrl: null,
   videoName: null,
   videoTick: 0,
+  videoObserver: null,
   seeking: false,
   seekResume: false,
   frameImage: null,
@@ -637,11 +642,22 @@ function updateSourceUI() {
     el.btnStartLabel.textContent = "Putar";
   } else if (state.source === "upload") {
     el.btnStartIcon.textContent = "＋";
-    el.btnStartLabel.textContent = "Pilih Gambar";
+    el.btnStartLabel.textContent = "Pilih Berkas";
   } else {
     el.btnStartIcon.textContent = "▶";
     el.btnStartLabel.textContent = "Mulai Kamera";
   }
+}
+
+function setFileName(name, kind = null) {
+  const hasName = Boolean(name);
+  const text = hasName ? name : "Belum ada berkas";
+  el.fileName.textContent = text;
+  el.fileName.title = text;
+  el.fileName.classList.toggle("is-set", hasName);
+  el.btnFileClear.classList.toggle("hidden", !hasName);
+  el.fileBtnLabel.textContent = hasName ? "Ganti berkas" : "Pilih berkas";
+  el.filePicker.title = hasName ? `${kind === "video" ? "Video" : "Gambar"}: ${name}` : "";
 }
 
 function clearVideo() {
@@ -670,6 +686,26 @@ function clearVideo() {
   el.videoSeekFill.style.width = "0%";
   el.videoSeekThumb.style.left = "0%";
   el.videoTime.textContent = "0:00 / 0:00";
+  setFileName(null);
+}
+
+function resetUpload() {
+  clearVideo();
+  state.frameImage = null;
+  state.sourceBlob = null;
+  state.detections = [];
+  state.selectedId = null;
+  state.hoverId = null;
+  state.running = false;
+  cancelPicking();
+  el.fileInput.value = "";
+  updateSourceUI();
+  setCanvasVisible(false);
+  renderResults(true);
+  renderDetail();
+  el.chipRes.textContent = "—";
+  setStatus("Siaga", "idle");
+  setHint("Pilih berkas gambar atau video untuk dianalisis.");
 }
 
 async function setSource(source) {
@@ -1461,6 +1497,7 @@ async function loadVideo(file) {
   state.selectedId = null;
   state.videoUrl = URL.createObjectURL(file);
   state.videoName = file.name;
+  setFileName(file.name, "video");
 
   updateSourceUI();
   renderResults(true);
@@ -1508,6 +1545,7 @@ async function loadVideo(file) {
   el.chipVideo.classList.remove("hidden");
   el.videoControls.classList.remove("hidden");
   el.stageFrame.classList.add("video-mode");
+  watchVideoLayout();
   syncVideoButtons();
   updateVideoUi(true);
   setHint(
@@ -1559,12 +1597,23 @@ function syncVideoButtons() {
 }
 
 function positionVideoControls() {
+  if (state.uploadKind !== "video") return;
   const frameRect = el.stageFrame.getBoundingClientRect();
   const canvasRect = canvas.getBoundingClientRect();
   if (!canvasRect.width) return;
+  const barHeight = el.videoControls.offsetHeight || 56;
+  const bottom = frameRect.bottom - canvasRect.bottom;
   el.videoControls.style.left = `${canvasRect.left - frameRect.left}px`;
   el.videoControls.style.width = `${canvasRect.width}px`;
-  el.videoControls.style.bottom = `${Math.max(0, frameRect.bottom - canvasRect.bottom)}px`;
+  el.videoControls.style.bottom = `${Math.max(0, Math.min(bottom, frameRect.height - barHeight))}px`;
+}
+
+function watchVideoLayout() {
+  if (!window.ResizeObserver) return;
+  if (state.videoObserver) return;
+  state.videoObserver = new ResizeObserver(() => positionVideoControls());
+  state.videoObserver.observe(el.stageFrame);
+  state.videoObserver.observe(canvas);
 }
 
 function updateVideoUi(force = false) {
@@ -1700,6 +1749,7 @@ async function loadFile(file) {
   state.uploadKind = "image";
   updateSourceUI();
   state.sourceBlob = file;
+  setFileName(file.name, "image");
 
   const url = URL.createObjectURL(file);
   try {
@@ -1727,6 +1777,7 @@ async function loadDemo() {
   state.source = "upload";
   state.uploadKind = "image";
   updateSourceUI();
+  setFileName("Gambar contoh", "image");
   setStatus("Memuat contoh…", "busy");
   try {
     const response = await fetch("/api/demo");
@@ -1879,6 +1930,11 @@ function bindEvents() {
     if (file) await loadFile(file);
     event.target.value = "";
   });
+
+  el.btnFileClear.addEventListener("click", resetUpload);
+
+  window.addEventListener("resize", positionVideoControls);
+  video.addEventListener("loadedmetadata", positionVideoControls);
 
   el.btnServerConnect.addEventListener("click", connectServer);
 
@@ -2054,8 +2110,14 @@ function bindEvents() {
     event.stopPropagation();
   });
 
-  video.addEventListener("play", syncVideoButtons);
-  video.addEventListener("pause", syncVideoButtons);
+  video.addEventListener("play", () => {
+    syncVideoButtons();
+    positionVideoControls();
+  });
+  video.addEventListener("pause", () => {
+    syncVideoButtons();
+    positionVideoControls();
+  });
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && state.picking) {
